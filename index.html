@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>永锁 V3 · Uniswap V3 仓位永锁仓</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F2F5FB; --card:#FFFFFF; --ink:#17233D; --muted:#5B6B85;
+  --line:#E3E9F4; --line2:#EEF2F9;
+  --blue:#2757E6; --blue-deep:#1B41B8; --blue-soft:#E8EEFC;
+  --gold:#B7891E; --gold-deep:#8F6A14; --gold-soft:#FBF3E0;
+  --green:#0E9F6E; --green-soft:#E7F7F0;
+  --red:#D92D20; --red-soft:#FDECEA;
+  --amber:#B54708; --amber-soft:#FEF3E2;
+  --r-lg:18px; --r-md:12px; --r-sm:8px;
+  --shadow:0 1px 2px rgba(23,35,61,.05),0 8px 24px -12px rgba(23,35,61,.14);
+  --font-body:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+  --font-display:"Noto Serif SC","STSong","SimSun",serif;
+  --font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.65;
+  background-image:radial-gradient(circle at 12% -4%,rgba(39,87,230,.07),transparent 34%),
+                   radial-gradient(circle at 92% 0%,rgba(183,137,30,.08),transparent 30%);}
+button{font-family:inherit;cursor:pointer}
+input,select{font-family:inherit}
+a{color:var(--blue);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1020px;margin:0 auto;padding:0 20px}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:4px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- 顶栏 ---------- */
+.topbar{background:rgba(255,255,255,.86);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);
+  position:sticky;top:0;z-index:40}
+.topbar .wrap{display:flex;align-items:center;justify-content:space-between;height:64px;gap:12px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand .wordmark{font-family:var(--font-display);font-weight:900;font-size:19px;letter-spacing:1px;color:var(--ink)}
+.brand .wordmark em{font-style:normal;color:var(--gold)}
+.brand .tagline{font-size:12px;color:var(--muted);border-left:1px solid var(--line);padding-left:10px}
+.seal-mini{width:34px;height:34px;border-radius:50%;background:linear-gradient(145deg,#8F6A14,#C9A227 55%,#E5C76B);
+  color:#fff;display:grid;place-items:center;font-family:var(--font-display);font-weight:900;font-size:17px;
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.35),0 2px 6px rgba(143,106,20,.35)}
+.top-right{display:flex;align-items:center;gap:10px}
+.net-chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);
+  background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+.net-chip .dot{width:8px;height:8px;border-radius:50%;background:var(--green)}
+.net-chip.bad .dot{background:var(--red)}
+
+/* ---------- 通用按钮 ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid transparent;
+  border-radius:10px;padding:9px 18px;font-size:14.5px;font-weight:600;transition:all .18s;white-space:nowrap}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-primary{background:var(--blue);color:#fff}
+.btn-primary:not(:disabled):hover{background:var(--blue-deep);transform:translateY(-1px)}
+.btn-gold{background:linear-gradient(135deg,#8F6A14,#C9A227);color:#fff}
+.btn-gold:not(:disabled):hover{filter:brightness(1.08);transform:translateY(-1px)}
+.btn-ghost{background:#fff;color:var(--ink);border-color:var(--line)}
+.btn-ghost:not(:disabled):hover{border-color:var(--blue);color:var(--blue)}
+.btn-danger{background:#fff;color:var(--red);border-color:#F3C4C0}
+.btn-danger:not(:disabled):hover{background:var(--red-soft)}
+.btn-sm{padding:6px 12px;font-size:13px;border-radius:8px}
+.btn-lg{padding:14px 28px;font-size:16px;border-radius:12px}
+.btn-block{width:100%}
+
+/* ---------- 账户 chip ---------- */
+.account-chip{display:none;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);
+  border-radius:999px;padding:5px 8px 5px 12px;font-size:13px}
+.account-chip.on{display:inline-flex}
+.account-chip .addr{font-family:var(--font-mono);font-size:12.5px;color:var(--ink)}
+.account-chip .bal{color:var(--muted);font-size:12px;font-family:var(--font-mono)}
+.account-chip .avatar{width:22px;height:22px;border-radius:50%;background:var(--blue-soft);color:var(--blue-deep);
+  display:grid;place-items:center;font-size:11px;font-weight:700}
+.account-chip .disc{width:28px;height:28px;border-radius:50%;border:none;background:transparent;color:var(--muted);
+  font-size:15px;line-height:1;display:grid;place-items:center}
+.account-chip .disc:hover{color:var(--red)}
+
+/* ---------- 首屏 ---------- */
+.hero{padding:52px 0 30px}
+.hero .kicker{font-size:13px;letter-spacing:.3em;color:var(--gold-deep);font-weight:700;margin-bottom:10px}
+.hero h1{font-family:var(--font-display);font-weight:900;font-size:clamp(30px,5vw,44px);line-height:1.28;letter-spacing:.02em}
+.hero h1 em{font-style:normal;color:var(--blue)}
+.hero .sub{margin-top:14px;max-width:620px;color:var(--muted);font-size:15.5px}
+.hero-badges{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.pill{display:inline-flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--line);color:var(--ink);
+  border-radius:999px;padding:7px 15px;font-size:13.5px}
+.pill b{font-weight:700}
+.pill .ico{width:17px;height:17px;border-radius:5px;display:grid;place-items:center;font-size:10px;color:#fff}
+.pill .ico.b{background:var(--blue)} .pill .ico.g{background:var(--gold)} .pill .ico.e{background:var(--green)}
+
+.warn-strip{margin-top:24px;display:flex;gap:12px;align-items:flex-start;background:var(--amber-soft);
+  border:1px solid #F5D9AE;border-left:4px solid var(--gold);border-radius:12px;padding:14px 18px}
+.warn-strip .mark{font-size:20px;line-height:1.2}
+.warn-strip b{color:var(--amber)}
+.warn-strip p{font-size:13.5px;color:#7A4E10}
+
+/* ---------- 页签 ---------- */
+.tabs{display:flex;gap:6px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px;
+  width:max-content;margin:26px auto;box-shadow:var(--shadow)}
+.tab{border:none;background:transparent;border-radius:10px;padding:9px 26px;font-size:15px;font-weight:600;
+  color:var(--muted);transition:all .18s}
+.tab.on{background:var(--ink);color:#fff}
+.tab:not(.on):hover{color:var(--ink);background:var(--line2)}
+
+/* ---------- 步骤卡片 ---------- */
+.step{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow);
+  padding:22px 24px;margin-bottom:18px;position:relative}
+.step-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.step-no{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--blue);color:var(--blue);
+  display:grid;place-items:center;font-weight:800;font-size:14px;font-family:var(--font-mono)}
+.step.done .step-no{background:var(--blue);color:#fff}
+.step-title{font-size:17px;font-weight:700}
+.step-title small{font-weight:400;color:var(--muted);font-size:13px;margin-left:8px}
+.step-hint{margin-left:auto;font-size:12.5px;color:var(--muted)}
+.step-hint .ok{color:var(--green);font-weight:600}
+.step-hint .bad{color:var(--red);font-weight:600}
+
+/* 仓位列表 */
+.pos-list{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow:auto;padding-right:2px}
+.pos-row{display:flex;align-items:center;gap:12px;border:1.5px solid var(--line);border-radius:12px;
+  padding:12px 16px;cursor:pointer;transition:all .15s;background:#fff}
+.pos-row:hover{border-color:#B9C7E8}
+.pos-row.sel{border-color:var(--blue);background:var(--blue-soft)}
+.pos-row .pair{font-weight:700;font-size:15px}
+.pos-row .pair .sep{color:var(--muted);font-weight:400;margin:0 4px}
+.pos-row .meta{font-size:12.5px;color:var(--muted);font-family:var(--font-mono)}
+.pos-row .fee{margin-left:auto;background:var(--gold-soft);color:var(--gold-deep);border-radius:6px;
+  padding:2px 8px;font-size:12px;font-family:var(--font-mono);font-weight:600;flex:none}
+.pos-row .pick{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--line)}
+.pos-row.sel .pick{border-color:var(--blue);background:radial-gradient(circle,var(--blue) 45%,var(--blue-soft) 50%)}
+
+.empty-note{border:1.5px dashed var(--line);border-radius:12px;padding:22px;text-align:center;color:var(--muted);font-size:13.5px}
+details.more{margin-top:10px}
+details.more summary{cursor:pointer;font-size:13px;color:var(--muted);user-select:none;width:max-content}
+details.more summary:hover{color:var(--blue)}
+
+/* 表单 */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.field label{display:block;font-size:13.5px;font-weight:700;margin-bottom:6px}
+.field label small{font-weight:400;color:var(--muted);margin-left:6px}
+.field .desc{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.55}
+.in{display:flex;align-items:center;background:#FBFCFE;border:1.5px solid var(--line);border-radius:10px;
+  padding:0 12px;transition:border-color .15s}
+.in:focus-within{border-color:var(--blue)}
+.in input,.in select{flex:1;border:none;background:transparent;outline:none;padding:10px 0;font-size:14px;
+  font-family:var(--font-mono);color:var(--ink);min-width:0}
+.in input::placeholder{color:#A7B2C6;font-family:var(--font-body)}
+.in .suffix{font-size:12px;color:var(--muted);flex:none;font-family:var(--font-mono)}
+.in .mini{flex:none;border:none;background:transparent;color:var(--blue);font-size:12.5px;font-weight:600;padding:4px 6px}
+.in .mini:hover{text-decoration:underline}
+.fixed-chip{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--blue-soft);
+  border:1px solid #CBD9F5;border-radius:10px;padding:9px 13px;font-size:12.5px}
+.fixed-chip .lab{color:var(--blue-deep);font-weight:700;flex:none}
+.fixed-chip .val{font-family:var(--font-mono);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fixed-chip .tag{flex:none;background:#fff;color:var(--blue-deep);border:1px solid #CBD9F5;border-radius:5px;
+  padding:1px 7px;font-size:11px;font-weight:600}
+.status-chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;border-radius:8px;padding:4px 11px}
+.status-chip.ok{background:var(--green-soft);color:var(--green)}
+.status-chip.bad{background:var(--red-soft);color:var(--red)}
+.status-chip.wait{background:var(--amber-soft);color:var(--amber)}
+
+/* ---------- 我的锁 ---------- */
+.locks-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0}
+.locks-toolbar h2{font-family:var(--font-display);font-size:22px;font-weight:900}
+.locks-toolbar .cnt{font-size:13px;color:var(--muted);margin-left:8px;font-family:var(--font-body);font-weight:400}
+.scan-note{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+
+.lock-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow);
+  margin-bottom:18px;overflow:hidden}
+.lc-head{display:flex;align-items:center;gap:14px;padding:18px 22px;border-bottom:1px solid var(--line2);
+  background:linear-gradient(180deg,#FCFDFF,#F7F9FD)}
+.lc-head .seal-mini{width:38px;height:38px;font-size:18px}
+.lc-title{font-size:16.5px;font-weight:800}
+.lc-title .lockid{color:var(--gold-deep);font-family:var(--font-mono)}
+.lc-sub{font-size:12.5px;color:var(--muted)}
+.lc-status{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.lc-body{padding:18px 22px}
+.kv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 18px;margin-bottom:16px}
+.kv{background:#FBFCFE;border:1px solid var(--line2);border-radius:10px;padding:9px 13px}
+.kv .k{font-size:11.5px;color:var(--muted);letter-spacing:.05em}
+.kv .v{font-size:13.5px;font-weight:600;font-family:var(--font-mono);word-break:break-all;margin-top:2px}
+.kv .v.mono-sm{font-size:12.5px}
+.kv .v .gold{color:var(--gold-deep)}
+
+.act{border-top:1px dashed var(--line);padding-top:14px;margin-top:14px}
+.act-head{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}
+.act-head h4{font-size:14.5px;font-weight:700}
+.act-head .who{font-size:12px;color:var(--muted);background:var(--line2);border-radius:5px;padding:1px 8px}
+.act-inline{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.act-inline .in{min-width:230px;flex:1}
+.act-inline .in.slm{min-width:160px;flex:none}
+.act .result{margin-top:10px;background:var(--green-soft);border:1px solid #BCE5D4;color:#0B6B4B;
+  border-radius:10px;padding:9px 14px;font-size:13px;display:none}
+.act .result.on{display:block}
+.act .hint{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.6}
+.pending-box{margin-top:10px;background:var(--amber-soft);border:1px solid #F5D9AE;border-radius:10px;
+  padding:11px 15px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px;color:#7A4E10}
+.pending-box .in{background:#fff;min-width:220px}
+
+/* ---------- 弹窗 / 提示 ---------- */
+.modal-mask{position:fixed;inset:0;background:rgba(23,35,61,.45);backdrop-filter:blur(3px);z-index:80;
+  display:none;align-items:center;justify-content:center;padding:20px}
+.modal-mask.on{display:flex}
+.modal{background:#fff;border-radius:20px;max-width:520px;width:100%;box-shadow:0 24px 60px -12px rgba(23,35,61,.35);
+  padding:28px;max-height:88vh;overflow:auto;animation:pop .22s ease-out}
+@keyframes pop{from{transform:translateY(14px) scale(.98);opacity:0}to{transform:none;opacity:1}}
+.modal h3{font-family:var(--font-display);font-size:20px;font-weight:900;margin-bottom:14px}
+.modal .m-list{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:14px 0}
+.modal .m-row{display:flex;justify-content:space-between;gap:14px;padding:10px 15px;font-size:13.5px}
+.modal .m-row+.m-row{border-top:1px solid var(--line2)}
+.modal .m-row .mk{color:var(--muted);flex:none}
+.modal .m-row .mv{font-family:var(--font-mono);font-weight:600;text-align:right;word-break:break-all}
+.modal .m-warn{background:var(--red-soft);border:1px solid #F3C4C0;border-left:4px solid var(--red);
+  border-radius:10px;padding:12px 15px;font-size:13px;color:#A02318;margin:6px 0 4px}
+.modal .m-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+.success-seal{margin:2px auto 12px;width:76px;height:76px;border-radius:50%;
+  background:linear-gradient(145deg,#8F6A14,#C9A227 55%,#E5C76B);color:#fff;display:grid;place-items:center;
+  font-family:var(--font-display);font-weight:900;font-size:30px;
+  box-shadow:inset 0 0 0 3px rgba(255,255,255,.35),0 8px 20px rgba(143,106,20,.4);animation:stamp .5s ease-out}
+@keyframes stamp{0%{transform:scale(1.7);opacity:0}60%{transform:scale(.95);opacity:1}100%{transform:scale(1)}}
+
+#toasts{position:fixed;bottom:20px;right:20px;z-index:99;display:flex;flex-direction:column;gap:10px;max-width:360px}
+.toast{background:#fff;border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:12px;
+  box-shadow:var(--shadow);padding:12px 16px;font-size:13.5px;animation:slide .25s ease-out;min-width:260px}
+.toast.ok{border-left-color:var(--green)} .toast.err{border-left-color:var(--red)} .toast.warn{border-left-color:var(--gold)}
+.toast .t-title{font-weight:700;margin-bottom:2px}
+.toast .t-sub{color:var(--muted);font-size:12.5px;word-break:break-all}
+.toast a{font-size:12.5px}
+@keyframes slide{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+
+.spinner{width:16px;height:16px;border:2.5px solid var(--line);border-top-color:var(--blue);border-radius:50%;
+  animation:spin .7s linear infinite;display:inline-block;vertical-align:-3px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-row{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13.5px;padding:18px 4px}
+
+footer{padding:34px 0 46px;color:var(--muted);font-size:12.5px;text-align:center;line-height:1.8}
+footer .mono{font-family:var(--font-mono)}
+
+#chain-banner{display:none;background:var(--red-soft);border-bottom:1px solid #F3C4C0;color:#A02318;
+  padding:10px 0;font-size:13.5px}
+#chain-banner .wrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+#chain-banner.on{display:block}
+
+.hide{display:none!important}
+@media(max-width:720px){
+  .form-grid{grid-template-columns:1fr}
+  .brand .tagline{display:none}
+  .topbar .wrap{height:auto;padding:10px 0;flex-wrap:wrap;row-gap:8px}
+  .net-chip{display:none}
+  .tabs{width:100%}.tab{flex:1;padding:9px 0}
+  .hero{padding:32px 0 20px}
+  .hero .kicker{letter-spacing:.15em}
+  .step{padding:16px}
+  .step-head{flex-wrap:wrap;gap:8px 12px}
+  .step-hint{margin-left:auto}
+  .lc-head{flex-wrap:wrap}.lc-status{margin-left:0;width:100%;justify-content:flex-start}
+  .pos-row .meta{display:none}
+  .fixed-chip .val{font-size:11px}
+  .modal{padding:22px}
+  #toasts{left:12px;right:12px;max-width:none;bottom:12px}
+}
+</style>
+</head>
+<body>
+<div id="chain-banner"><div class="wrap">
+  <b>当前钱包网络不是以太坊主网</b>，切换后才能继续操作。
+  <button class="btn btn-sm btn-primary" onclick="switchChain()">切换到主网</button>
+</div></div>
+
+<header class="topbar"><div class="wrap">
+  <div class="brand">
+    <div class="seal-mini">永</div>
+    <div><div class="wordmark">永锁 <em>V3</em></div></div>
+    <div class="tagline">Uniswap V3 仓位永久锁仓</div>
+  </div>
+  <div class="top-right">
+    <span class="net-chip" id="net-chip"><span class="dot"></span>以太坊主网</span>
+    <button class="btn btn-primary" id="btn-connect" onclick="connect()">连接钱包</button>
+    <span class="account-chip" id="account-chip">
+      <span class="avatar" id="avatar">·</span>
+      <span class="addr" id="acct-addr"></span>
+      <span class="bal" id="acct-bal"></span>
+      <button class="disc" title="断开（仅清除本页登录状态）" onclick="disconnect()">×</button>
+    </span>
+  </div>
+</div></header>
+
+<div class="wrap">
+  <section class="hero">
+    <div class="kicker">PERMANENT · 不可逆 · 永久锁仓</div>
+    <h1>锁进去，就<em>永远</em>锁进去。</h1>
+    <p class="sub">把 Uniswap V3 仓位 NFT 永久锁进合约：NFT 从此无人能取回（包括你自己）；
+      手续费持续产生——WETH 部分自动解包成 ETH 发给你指定的收款人，烧币代币收到即销毁，其余代币记名后由你提取。</p>
+    <div class="hero-badges">
+      <span class="pill"><span class="ico b">锁</span><b>一次性锁死</b>，无任何取回接口</span>
+      <span class="pill"><span class="ico g">永</span>手续费收益<b>永久归锁仓人</b></span>
+      <span class="pill"><span class="ico e">自</span>WETH 手续费<b>自动解包成 ETH</b> 即时分发</span>
+    </div>
+    <div class="warn-strip">
+      <span class="mark">⚠️</span>
+      <p><b>不可逆操作：</b>仓位 NFT 一经锁入即刻永久封存，任何人（合约部署者、锁仓人、任何人）都没有取回途径。
+      请确认你真的要永久锁仓，再执行第 3 步。</p>
+    </div>
+  </section>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab on" id="tab-lock" onclick="switchTab('lock')" role="tab">锁仓</button>
+    <button class="tab" id="tab-locks" onclick="switchTab('locks')" role="tab">我的锁</button>
+  </nav>
+
+  <!-- ============ 锁仓面板 ============ -->
+  <main id="panel-lock">
+    <div class="step" id="step1">
+      <div class="step-head">
+        <div class="step-no" id="s1-no">1</div>
+        <div class="step-title">选择要锁的仓位<small>自动读取你钱包里的 V3 仓位</small></div>
+        <div class="step-hint" id="s1-hint"><span class="status-chip wait">未连接钱包</span></div>
+      </div>
+      <div id="pos-area"><div class="empty-note">连接钱包后，这里会自动列出你的 Uniswap V3 仓位</div></div>
+      <details class="more"><summary>手动输入 tokenId（一般用不到）</summary>
+        <div class="form-grid" style="margin-top:10px">
+          <div class="field"><label>仓位 NFT tokenId</label>
+            <div class="in"><input id="manual-tokenid" placeholder="例如 1234567" inputmode="numeric"></div>
+            <div class="desc">适用于仓位不显示在上方列表时，填入 Uniswap V3 仓位的 NFT 编号</div>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <div class="step" id="step2">
+      <div class="step-head">
+        <div class="step-no">2</div>
+        <div class="step-title">确认锁仓参数<small>已为你填好默认值</small></div>
+        <div class="step-hint" id="s2-hint"></div>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label>ETH 手续费收款人<small>须加入白名单（锁入时自动加入）</small></label>
+          <div class="in">
+            <input id="fee-recipient" placeholder="0x…" spellcheck="false">
+            <button class="mini" onclick="fillMe()">填我的地址</button>
+          </div>
+          <div class="desc">WETH 手续费解包成 ETH 后立即发给这个地址；默认填你的钱包地址</div>
+        </div>
+        <div class="field">
+          <label>烧币代币<small>可选 · 留空 = 不烧</small></label>
+          <div class="in"><input id="burn-token" placeholder="留空表示不烧币" spellcheck="false"></div>
+          <div class="desc">手续费中收到该代币即刻转入死地址销毁（例如你的项目代币）。普通用户留空即可</div>
+        </div>
+        <div class="field">
+          <label>WETH<small>已固定，无需填写</small></label>
+          <div class="fixed-chip"><span class="lab">WETH</span><span class="val">0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2</span><span class="tag">主网固定</span></div>
+        </div>
+        <div class="field">
+          <label>仓位管理器<small>已固定，无需填写</small></label>
+          <div class="fixed-chip"><span class="lab">NPM</span><span class="val">0xC36442b4a4522E871399CD717aBDD847Ab11FE88</span><span class="tag">Uniswap V3</span></div>
+        </div>
+        <div class="field" style="grid-column:1/-1">
+          <label>NFT 授权状态<small>锁仓前必须先授权</small></label>
+          <div class="act-inline">
+            <span class="status-chip wait" id="approval-chip"><span class="spinner"></span> 检查中…</span>
+            <button class="btn btn-ghost btn-sm" id="btn-approve" onclick="approve()" style="display:none">授权锁仓合约</button>
+            <span class="desc" style="font-size:12px;color:var(--muted)">对 Uniswap V3 仓位 NFT 执行 setApprovalForAll，仅允许锁仓合约转移你的仓位</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-head">
+        <div class="step-no">3</div>
+        <div class="step-title">执行锁仓<small>钱包会弹出确认，请核对后签名</small></div>
+      </div>
+      <button class="btn btn-gold btn-lg btn-block" id="btn-lock" onclick="confirmLock()" disabled>🔒 永久锁入仓位 NFT</button>
+      <div class="desc" style="margin-top:10px;font-size:12px;color:var(--muted);text-align:center">
+        点击后会出现确认弹窗。锁入前请再次确认：<b>此操作永久不可逆</b>。</div>
+    </div>
+  </main>
+
+  <!-- ============ 我的锁面板 ============ -->
+  <main id="panel-locks" class="hide">
+    <div class="locks-toolbar">
+      <h2>我的锁<span class="cnt" id="locks-cnt"></span></h2>
+      <div style="display:flex;gap:10px;align-items:center">
+        <span class="scan-note" id="scan-note"></span>
+        <button class="btn btn-ghost btn-sm" onclick="loadMyLocks(true)">刷新</button>
+      </div>
+    </div>
+    <div id="locks-area"><div class="empty-note">连接钱包后，这里会显示你名下的锁</div></div>
+    <details class="more" style="margin:14px 0"><summary>导入其他钱包锁入的锁 / 手动添加 lockId</summary>
+      <div class="act-inline" style="margin-top:10px">
+        <div class="in slm"><input id="import-lockid" placeholder="lockId 数字" inputmode="numeric"></div>
+        <button class="btn btn-ghost btn-sm" onclick="importLock()">添加</button>
+        <span class="desc" style="font-size:12px;color:var(--muted)">锁的权利转让给你后，在此填入 lockId 即可管理</span>
+      </div>
+    </details>
+  </main>
+
+  <footer>
+    永锁 V3 · 锁仓合约 <span class="mono">0xDadDc2C0071Fb8CF5105F73098fb8d934A69Dfee</span> ·
+    <a href="https://etherscan.io/address/0xDadDc2C0071Fb8CF5105F73098fb8d934A69Dfee" target="_blank" rel="noopener">Etherscan</a><br>
+    本页面为纯前端工具，私钥与签名全部在你的钱包内完成；建议通过 https 环境访问。<br>
+    锁仓操作永久不可逆，请自行确认风险后再执行。
+  </footer>
+</div>
+
+<div class="modal-mask" id="modal-confirm"><div class="modal">
+  <h3>确认永久锁仓</h3>
+  <div class="m-list" id="confirm-rows"></div>
+  <div class="m-warn">⚠️ 仓位 NFT 将<b>永久锁死</b>，合约没有任何取回接口，你、部署者、任何人都无法取出。手续费收益与锁的管理权仍归你（可转让）。</div>
+  <div class="m-actions">
+    <button class="btn btn-ghost" onclick="closeModal('modal-confirm')">再想想</button>
+    <button class="btn btn-gold" id="btn-confirm-lock" onclick="doLock()">我已确认，锁入</button>
+  </div>
+</div></div>
+
+<div class="modal-mask" id="modal-success"><div class="modal" style="text-align:center">
+  <div class="success-seal">永</div>
+  <h3>锁入成功，永久封存</h3>
+  <p style="color:var(--muted);font-size:13.5px" id="success-sub"></p>
+  <div class="m-list" id="success-rows"></div>
+  <div class="m-actions" style="justify-content:center">
+    <button class="btn btn-ghost" onclick="closeModal('modal-success')">留在本页</button>
+    <button class="btn btn-primary" onclick="closeModal('modal-success');switchTab('locks');loadMyLocks(true)">去管理这个锁</button>
+  </div>
+</div></div>
+
+<div id="toasts"></div>
+
+<script>
+/* ================= 常量（已写死，用户无需填写） ================= */
+const LOCKER = '0xDadDc2C0071Fb8CF5105F73098fb8d934A69Dfee';
+const NPM    = '0xC36442b4a4522E871399CD717aBDD847Ab11FE88';   // Uniswap V3 NonfungiblePositionManager
+const WETH   = '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2';   // 以太坊主网 WETH
+const RPCS   = ['https://ethereum-rpc.publicnode.com','https://eth.drpc.org','https://1rpc.io/eth'];
+const DEPLOY_BLOCK = 26590266;   // 锁仓合约部署区块
+const CHAIN  = '0x1';
+
+const SEL = {
+  lock:'0xc1f9deee', setApprovalForAll:'0xa22cb465', collectFees:'0xb17acdcd',
+  withdrawToken:'0x12dadf25', burnHeldTokens:'0x42c38089', setFeeRecipient:'0x7b882732',
+  setRecipientWhitelist:'0x7f542133', setBurnToken:'0xb982b37e', setWeth:'0x4069824c',
+  transferLock:'0xb48dd3be', acceptLockTransfer:'0xe2de6c1c', cancelLockTransfer:'0xda148956',
+  locks:'0xf4dadc61', nextLockId:'0x6518a0b3', recipientWhitelist:'0x88af4874',
+  tokenBalances:'0x661d49b0', pendingLockOwners:'0xa4d8028a',
+  balanceOf:'0x70a08231', tokenOfOwnerByIndex:'0x2f745c59', isApprovedForAll:'0xe985e9c5',
+  positions:'0x99fbab88', symbol:'0x95d89b41', decimals:'0x313ce567'
+};
+const TOPIC_LOCKED = '0x8690a684';      // Locked(uint256,address,address,uint256,address,address,address)
+const TOPIC_FEES   = '0xf5d59041';      // FeesCollected(uint256,uint256,uint256,uint256)
+const ERR_MAP = { // 自定义错误 -> 中文提示
+  '0x82b42900':'没有权限：你不是该锁的锁仓人',
+  '0xe6c4247b':'地址无效',
+  '0x35be3ac8':'参数配置无效（如烧币代币与 WETH 相同）',
+  '0x37ed32e8':'重入调用被拦截',
+  '0xc10ddcde':'锁不存在，请核对 lockId',
+  '0x28b05d3b':'收到意外的 NFT，锁仓中止',
+  '0x59dc379f':'你不是这个 NFT 的持有者',
+  '0xdf0a331d':'没有进行中的存入操作',
+  '0x6b49c94a':'合约没有持有该仓位 NFT',
+  '0x2c5211c6':'金额无效（为 0 或超过可用余额）',
+  '0x02ca7f28':'ETH 与无主 WETH 余额不足',
+  '0xb12d13eb':'ETH 转账失败（收款地址可能拒收）',
+  '0x90b8ec18':'代币转账失败（代币合约异常或被拉黑）',
+  '0x5ed3324c':'收款人不在白名单内，请先添加白名单',
+  '0xf9240e42':'不能移除当前生效中的收款人',
+  '0x98642b86':'没有可烧的无主代币'
+};
+
+/* ================= 状态 ================= */
+let account = null, chainOk = false, chainId = null;
+let positionsCache = [];                 // 我的 V3 仓位
+let selTokenId = null;                   // 选中的 tokenId
+let approved = null;
+let lockCache = {};                      // lockId -> 链上数据
+const tokenMetaCache = {};
+
+/* ================= 底层工具 ================= */
+const $ = id => document.getElementById(id);
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isAddr = a => /^0x[0-9a-fA-F]{40}$/.test(a);
+const shortAddr = a => a ? a.slice(0,6) + '…' + a.slice(-4) : '';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function encA(a){ return a.toLowerCase().replace('0x','').padStart(64,'0'); }
+function encU(n){ return BigInt(n).toString(16).padStart(64,'0'); }
+function txData(sel, parts){ const h = sel.startsWith('0x') ? sel.slice(2) : sel; return '0x' + h + parts.join(''); }
+function word(hex, i){ return '0x' + hex.slice(2 + i*64, 2 + (i+1)*64); }
+function hexBI(hex){ return BigInt(hex === '0x' ? '0x0' : hex); }
+function parseAddr(hex){ return '0x' + hex.slice(-40).toLowerCase(); }
+
+async function rpc(method, params){
+  let lastErr = null;
+  for (let attempt = 0; attempt < 3; attempt++){
+    for (const url of RPCS){
+      try{
+        const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({jsonrpc:'2.0', id: Date.now()%1e9, method, params}),
+          signal: AbortSignal.timeout(10000)});
+        const j = await r.json();
+        if ('result' in j) return j.result;   // 允许 null（如待确认回执）
+        lastErr = new Error('[' + method + '] ' + (j.error ? j.error.message : 'RPC 返回空'));
+      }catch(e){ lastErr = new Error('[' + method + '] ' + (e.message || e)); }
+    }
+    if (attempt < 2) await sleep(700 + attempt * 600);   // 限频退避
+  }
+  throw lastErr || new Error('所有公共节点暂时不可用，请稍后刷新重试');
+}
+async function call(to, data){ return rpc('eth_call', [{to, data}, 'latest']); }
+
+/* 金额格式化 */
+function fmtAmt(bi, dec, maxD = 6){
+  if (bi === null || bi === undefined) return '—';
+  let neg = bi < 0n; if (neg) bi = -bi;
+  const base = 10n ** BigInt(dec);
+  const int = bi / base, frac = bi % base;
+  let s = frac.toString().padStart(dec, '0');
+  s = s.slice(0, maxD).replace(/0+$/,'');
+  const intStr = int.toLocaleString('en-US');
+  return (neg?'-':'') + intStr + (s ? '.' + s : '') || '0';
+}
+function parseAmt(str, dec){
+  if (!str || !/^\d*\.?\d*$/.test(str.trim())) return null;
+  const t = str.trim(); if (t === '' || t === '.') return null;
+  const [i, f = ''] = t.split('.');
+  if (f.length > dec) return null;
+  return BigInt(i || '0') * 10n ** BigInt(dec) + BigInt(f.padEnd(dec, '0'));
+}
+
+/* 代币元信息（符号 / 精度，带缓存） */
+async function tokenMeta(addr){
+  if (!isAddr(addr)) return {symbol: shortAddr(addr), decimals: 18};
+  if (tokenMetaCache[addr]) return tokenMetaCache[addr];
+  let symbol = null, decimals = 18;
+  try{
+    const r = await call(addr, SEL.symbol);
+    symbol = decodeString(r);
+  }catch(e){}
+  if (symbol === null){ try{ symbol = decodeString(await call(addr, '0x06fdde03')); }catch(e){} } // name()
+  try{
+    const r = await call(addr, SEL.decimals);
+    const d = Number(hexBI(word(r, 0)));
+    if (d >= 0 && d <= 36) decimals = d;
+  }catch(e){}
+  const meta = {symbol: symbol || shortAddr(addr), decimals};
+  tokenMetaCache[addr] = meta;
+  return meta;
+}
+function decodeString(hex){
+  if (hex === '0x' || hex.length <= 2) return null;
+  try{
+    const len = hexBI(word(hex, 0)).toString();
+    if (BigInt(len) < 1000n){ // 标准 string 编码
+      const data = hex.slice(2 + 64);
+      return hexToUtf8(data.slice(0, Number(len)*2));
+    }
+  }catch(e){}
+  // bytes32 风格
+  try{ return hexToUtf8(hex.slice(2)).replace(/\0+$/,''); }catch(e){ return null; }
+}
+function hexToUtf8(h){
+  const bytes = h.match(/.{1,2}/g) || [];
+  return decodeUtf8(Uint8Array.from(bytes.map(b => parseInt(b, 16))));
+}
+function decodeUtf8(bytes){
+  try{ return new TextDecoder().decode(bytes); }catch(e){ return ''; }
+}
+
+/* ================= 提示气泡 ================= */
+function toast(title, sub, type = '', link, sticky){
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.innerHTML = `<div class="t-title">${esc(title)}</div>` + (sub ? `<div class="t-sub">${esc(sub)}</div>` : '') +
+    (link ? `<a href="${link}" target="_blank" rel="noopener">在 Etherscan 上查看 ↗</a>` : '');
+  $('toasts').appendChild(el);
+  if (!sticky) setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .4s'; setTimeout(() => el.remove(), 450); }, type === '' ? 9000 : 7000);
+  return el;
+}
+function toastDone(el, title, sub, ok = true, link){
+  el.className = 'toast ' + (ok ? 'ok' : 'err');
+  el.innerHTML = `<div class="t-title">${title}</div>` + (sub ? `<div class="t-sub">${sub}</div>` : '') +
+    (link ? `<a href="${link}" target="_blank" rel="noopener">在 Etherscan 上查看 ↗</a>` : '');
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .4s'; setTimeout(() => el.remove(), 450); }, 8000);
+}
+
+/* ================= 钱包 ================= */
+function provider(){ return window.ethereum; }
+async function connect(){
+  if (!provider()){
+    toast('未检测到钱包', '请安装 MetaMask 等以太坊钱包插件，并通过 https 或本地服务器打开本页面', 'warn');
+    return;
+  }
+  try{
+    const accs = await provider().request({method:'eth_requestAccounts'});
+    account = accs[0];
+    chainId = await provider().request({method:'eth_chainId'});
+    chainOk = (chainId === CHAIN);
+    afterAccountChange();
+  }catch(e){ toast('连接被取消', '', 'warn'); }
+}
+async function switchChain(){
+  try{
+    await provider().request({method:'wallet_switchEthereumChain', params:[{chainId: CHAIN}]});
+  }catch(e){ toast('切换失败', '请在钱包内手动切换到以太坊主网', 'err'); }
+}
+function disconnect(){
+  account = null;
+  $('account-chip').classList.remove('on');
+  $('btn-connect').style.display = '';
+  $('s1-hint').innerHTML = '<span class="status-chip wait">未连接钱包</span>';
+  $('pos-area').innerHTML = '<div class="empty-note">连接钱包后，这里会自动列出你的 Uniswap V3 仓位</div>';
+  updateLockBtn();
+}
+async function afterAccountChange(){
+  if (!account) return;
+  $('btn-connect').style.display = 'none';
+  $('account-chip').classList.add('on');
+  $('acct-addr').textContent = shortAddr(account);
+  $('acct-addr').title = account;
+  $('avatar').textContent = account.slice(2,4).toUpperCase();
+  renderChain();
+  if (chainOk){
+    refreshBalance();
+    await sleep(150);
+    await loadPositions();
+    await sleep(150);
+    await checkApproval();
+    await sleep(150);
+    loadMyLocks(true);
+  }
+}
+async function refreshBalance(){
+  if (!account) return;
+  try{
+    const b = await rpc('eth_getBalance', [account, 'latest']);
+    $('acct-bal').textContent = fmtAmt(hexBI(b), 18, 4) + ' ETH';
+  }catch(e){}
+}
+function renderChain(){
+  const ok = chainId === CHAIN;
+  $('net-chip').classList.toggle('bad', !ok);
+  $('chain-banner').classList.toggle('on', !!(account && !ok));
+  $('net-chip').innerHTML = `<span class="dot"></span>${ok ? '以太坊主网' : '非主网网络'}`;
+}
+
+if (provider()){
+  provider().on('accountsChanged', a => { account = a[0] || null; account ? afterAccountChange() : disconnect(); });
+  provider().on('chainChanged', c => { chainId = c; chainOk = (c === CHAIN); renderChain(); if (account && chainOk){ loadPositions(); loadMyLocks(true); } });
+}
+window.addEventListener('load', async () => {
+  if (provider()){
+    try{
+      const accs = await provider().request({method:'eth_accounts'});
+      if (accs.length){ account = accs[0]; chainId = await provider().request({method:'eth_chainId'}); chainOk = (chainId === CHAIN); afterAccountChange(); }
+    }catch(e){}
+  }
+});
+
+/* 发交易 + 跟踪回执 */
+async function sendTx(label, to, data, onReceipt){
+  if (!account) { toast('请先连接钱包', '', 'warn'); return; }
+  if (!chainOk){ toast('请先切换到以太坊主网', '', 'warn'); return; }
+  let hash;
+  try{
+    hash = await provider().request({method:'eth_sendTransaction', params:[{from: account, to, data, value: '0x0'}]});
+  }catch(e){
+    const msg = friendlyError(e);
+    toast('已取消 / 发送失败', msg, 'err');
+    return;
+  }
+  const link = 'https://etherscan.io/tx/' + hash;
+  const t = toast(label + '：交易已广播', '等待区块确认…', '', link, true);
+  for (let i = 0; i < 80; i++){
+    await sleep(3000);
+    try{
+      const rc = await rpc('eth_getTransactionReceipt', [hash]);
+      if (rc){
+        const ok = rc.status === '0x1';
+        toastDone(t, label + (ok ? '：成功' : '：失败（已回滚）'), ok ? '区块 #' + hexBI(rc.blockNumber) : '交易被回滚', ok, link);
+        if (ok && onReceipt) onReceipt(rc);
+        return;
+      }
+    }catch(e){}
+  }
+  toastDone(t, label + '：仍在确认中', '可稍后在 Etherscan 查看结果', false, link);
+}
+function friendlyError(e){
+  const raw = e?.data?.data || e?.data?.originalError?.data || e?.data || (typeof e?.message === 'string' && e.message.includes('0x') ? e.message.match(/0x[0-9a-fA-F]{8,}/)?.[0] : null);
+  if (raw && typeof raw === 'string'){
+    const sel = raw.slice(0, 10).toLowerCase();
+    if (ERR_MAP[sel]) return ERR_MAP[sel];
+    if (sel === '0x08c379a0'){ try{ return decodeString(raw.slice(10)); }catch(_){} }
+  }
+  return e?.message?.slice(0, 160) || '未知错误';
+}
+
+/* ================= 读取仓位与授权 ================= */
+async function loadPositions(){
+  const area = $('pos-area');
+  selTokenId = null;
+  area.innerHTML = '<div class="loading-row"><span class="spinner"></span>正在读取你的 V3 仓位…</div>';
+  $('s1-hint').innerHTML = '<span class="status-chip wait">读取中</span>';
+  try{
+    const cnt = Number(hexBI(await call(NPM, txData(SEL.balanceOf, [encA(account)]))));
+    const list = [];
+    for (let i = 0; i < cnt && i < 200; i++){
+      const id = hexBI(word(await call(NPM, txData(SEL.tokenOfOwnerByIndex, [encA(account), encU(i)])), 0));
+      const p = await readPosition(id);
+      if (p) list.push(p);
+    }
+    positionsCache = list;
+    renderPositions();
+  }catch(e){
+    area.innerHTML = `<div class="empty-note">读取仓位失败：${e.message || '公共节点暂时不可用'}<br>可稍后点击"手动输入 tokenId"，或刷新重试</div>`;
+    $('s1-hint').innerHTML = '<span class="status-chip bad">读取失败</span>';
+  }
+}
+async function readPosition(tokenId){
+  try{
+    const r = await call(NPM, txData(SEL.positions, [encU(tokenId)]));
+    const token0 = parseAddr(word(r, 2)), token1 = parseAddr(word(r, 3));
+    const fee = Number(hexBI(word(r, 4)));
+    const liq = hexBI(word(r, 7));
+    const owed0 = hexBI(word(r, 10)), owed1 = hexBI(word(r, 11));
+    const [m0, m1] = await Promise.all([tokenMeta(token0), tokenMeta(token1)]);
+    return {tokenId, token0, token1, fee, liq, owed0, owed1, s0: m0.symbol, s1: m1.symbol, d0: m0.decimals, d1: m1.decimals};
+  }catch(e){ return null; }
+}
+async function renderPositions(){
+  const area = $('pos-area');
+  if (!positionsCache.length){
+    area.innerHTML = '<div class="empty-note">你的钱包里没有 Uniswap V3 仓位 NFT<br>可先在 app.uniswap.org 添加流动性，或在下方手动输入 tokenId</div>';
+    $('s1-hint').innerHTML = '<span class="status-chip bad">没有仓位</span>';
+    return;
+  }
+  $('s1-hint').innerHTML = `<span class="status-chip ok">共 ${positionsCache.length} 个仓位</span>`;
+  area.innerHTML = `<div class="pos-list">` + positionsCache.map(p => `
+    <div class="pos-row" id="pos-${p.tokenId}" onclick="pickPosition('${p.tokenId}')" role="button" tabindex="0"
+         onkeydown="if(event.key==='Enter')pickPosition('${p.tokenId}')">
+      <span class="pick"></span>
+      <div><div class="pair">${esc(p.s0)}<span class="sep">/</span>${esc(p.s1)}</div>
+        <div class="meta">#${p.tokenId} · 流动性 ${p.liq.toString().slice(0, 12)}${p.liq > 10n**12n ? '…' : ''}</div></div>
+      <span class="fee">${(p.fee/10000).toFixed(2).replace(/\.?0+$/,'') || 0}%</span>
+    </div>`).join('') + `</div>`;
+}
+async function pickPosition(id){
+  selTokenId = id;
+  document.querySelectorAll('.pos-row').forEach(r => r.classList.remove('sel'));
+  const row = $('pos-' + id); if (row) row.classList.add('sel');
+  $('s1-no').textContent = '✓'; $('step1').classList.add('done');
+  if (!$('fee-recipient').value.trim()) fillMe();
+  updateLockBtn();
+  checkApproval();
+}
+function fillMe(){ if (account) $('fee-recipient').value = account; }
+async function checkApproval(){
+  const chip = $('approval-chip'), btn = $('btn-approve');
+  if (!account){ chip.className = 'status-chip wait'; chip.textContent = '未连接钱包'; return; }
+  chip.className = 'status-chip wait'; chip.innerHTML = '<span class="spinner"></span> 检查授权…';
+  try{
+    const r = await call(NPM, txData(SEL.isApprovedForAll, [encA(account), encA(LOCKER)]));
+    approved = hexBI(word(r, 0)) === 1n;
+  }catch(e){ approved = null; }
+  if (approved === true){ chip.className = 'status-chip ok'; chip.textContent = '✓ 已授权'; btn.style.display = 'none'; }
+  else if (approved === false){ chip.className = 'status-chip bad'; chip.textContent = '✗ 尚未授权'; btn.style.display = ''; }
+  else { chip.className = 'status-chip wait'; chip.textContent = '授权状态未知（节点繁忙）'; }
+  updateLockBtn();
+}
+async function approve(){
+  await sendTx('授权 NFT', NPM, txData(SEL.setApprovalForAll, [encA(LOCKER), encU(1)]), () => { approved = true; checkApproval(); });
+}
+function updateLockBtn(){
+  const btn = $('btn-lock');
+  const fr = $('fee-recipient').value.trim();
+  const bt = $('burn-token').value.trim();
+  const manualId = Number($('manual-tokenid').value);
+  const ok = account && chainOk && (selTokenId || (manualId > 0 && manualId < 2**53)) && isAddr(fr) &&
+             (bt === '' || isAddr(bt)) && approved === true;
+  btn.disabled = !ok;
+  if (!ok && account) $('s2-hint').innerHTML = '<span class="status-chip wait">完成上方各项后即可锁仓</span>';
+  else if (ok) $('s2-hint').innerHTML = '<span class="status-chip ok">一切就绪</span>';
+}
+$('manual-tokenid').addEventListener('input', updateLockBtn);
+$('fee-recipient').addEventListener('input', updateLockBtn);
+$('burn-token').addEventListener('input', updateLockBtn);
+
+/* ================= 页签 ================= */
+function switchTab(name){
+  $('tab-lock').classList.toggle('on', name === 'lock');
+  $('tab-locks').classList.toggle('on', name === 'locks');
+  $('panel-lock').classList.toggle('hide', name !== 'lock');
+  $('panel-locks').classList.toggle('hide', name !== 'locks');
+}
+function closeModal(id){ $(id).classList.remove('on'); }
+
+/* ================= 锁仓流程 ================= */
+async function confirmLock(){
+  const tokenId = selTokenId || Number($('manual-tokenid').value);
+  if (!tokenId){ toast('请先选择或输入仓位', '', 'warn'); return; }
+  const p = positionsCache.find(x => x.tokenId === BigInt(tokenId)) || await readPosition(tokenId);
+  try{
+    const ow = parseAddr(word(await call(NPM, txData('0x6352211e', [encU(tokenId)])), 0));
+    if (ow !== account.toLowerCase()){ toast('你不是 NFT #' + tokenId + ' 的持有者', '请核对后重试', 'err'); return; }
+  }catch(e){ toast('读取不到该仓位', '请确认 tokenId 无效或仓位不存在', 'err'); return; }
+  const fr = $('fee-recipient').value.trim();
+  const bt = $('burn-token').value.trim();
+  if (!isAddr(fr)){ toast('收款人地址无效', '请填写 0x 开头的以太坊地址', 'err'); return; }
+  if (bt !== '' && !isAddr(bt)){ toast('烧币代币地址无效', '留空或填写 0x 地址', 'err'); return; }
+  if (fr.toLowerCase() === WETH.toLowerCase() || (bt && fr.toLowerCase() === bt.toLowerCase())){
+    toast('收款人不能与 WETH / 烧币代币相同', '合约会拒绝这笔交易', 'err'); return;
+  }
+  const rows = [
+    ['仓位 NFT', `#${tokenId}`],
+    ['交易对', p ? `${p.s0} / ${p.s1}` : '—'],
+    ['NFT 归属', '锁入后属于锁仓合约，永久不可取回'],
+    ['ETH 收款人', shortAddr(fr)],
+    ['WETH', shortAddr(WETH) + '（主网固定）'],
+    ['烧币代币', bt ? shortAddr(bt) : '无（不烧币）']
+  ];
+  $('confirm-rows').innerHTML = rows.map(r => `<div class="m-row"><span class="mk">${r[0]}</span><span class="mv">${r[1]}</span></div>`).join('');
+  $('modal-confirm').classList.add('on');
+}
+async function doLock(){
+  closeModal('modal-confirm');
+  const tokenId = selTokenId || Number($('manual-tokenid').value);
+  const fr = $('fee-recipient').value.trim();
+  const btRaw = $('burn-token').value.trim();
+  const bt = btRaw === '' ? '0x0000000000000000000000000000000000000000' : btRaw;
+  await sendTx('锁仓', LOCKER, txData(SEL.lock, [encA(NPM), encU(tokenId), encA(fr), encA(WETH), encA(bt)]), rc => {
+    let lockId = null;
+    for (const lg of rc.logs || []){
+      if (lg.address.toLowerCase() === LOCKER.toLowerCase() && lg.topics[0] === TOPIC_LOCKED){
+        lockId = hexBI(lg.topics[1]).toString(); break;
+      }
+    }
+    saveLocalLock(lockId);
+    showSuccess(lockId, tokenId);
+    loadMyLocks(true);
+  });
+}
+function saveLocalLock(lockId){
+  if (lockId === null) return;
+  const arr = JSON.parse(localStorage.getItem('v3_locks') || '[]');
+  if (!arr.includes(lockId)){ arr.push(lockId); localStorage.setItem('v3_locks', JSON.stringify(arr)); }
+}
+function showSuccess(lockId, tokenId){
+  $('success-sub').textContent = lockId ? `锁 #${lockId} 已创建，手续费收益与管理权归你所有` : '仓位已永久锁入';
+  $('success-rows').innerHTML =
+    `<div class="m-row"><span class="mk">锁编号</span><span class="mv">${lockId ?? '—'}</span></div>` +
+    `<div class="m-row"><span class="mk">仓位 NFT</span><span class="mv">#${tokenId}</span></div>` +
+    `<div class="m-row"><span class="mk">状态</span><span class="mv">永久封存 · 不可取回</span></div>`;
+  $('modal-success').classList.add('on');
+}
+
+/* ================= 我的锁 ================= */
+function localLockIds(){ try{ return JSON.parse(localStorage.getItem('v3_locks') || '[]'); }catch(e){ return []; } }
+async function scanLocksByLogs(){
+  // 从合约部署块起分块扫描 Locked 事件（公共节点对日志范围有限制，自适应缩小步长）
+  const head = Number(hexBI(await rpc('eth_blockNumber', [])));
+  const ids = [];
+  let from = DEPLOY_BLOCK, step = 5000;
+  while (from <= head){
+    let logs = null;
+    for (const size of [step, 2000, 500, 100, 50]){
+      if (size < 50) break;
+      try{
+        const to = Math.min(from + size - 1, head);
+        logs = await rpc('eth_getLogs', [{
+          address: LOCKER,
+          fromBlock: '0x' + from.toString(16), toBlock: '0x' + to.toString(16),
+          topics: [TOPIC_LOCKED, null, '0x' + encA(account)]
+        }]);
+        step = size;
+        break;
+      }catch(e){ continue; }
+    }
+    if (logs === null) throw new Error('日志扫描不可用');
+    for (const l of logs) ids.push(hexBI(l.topics[1]).toString());
+    from += step;
+  }
+  return ids;
+}
+async function importLock(){
+  const v = Number($('import-lockid').value);
+  if (!v || v < 1){ toast('请输入有效的 lockId', '', 'warn'); return; }
+  saveLocalLock(String(v));
+  $('import-lockid').value = '';
+  toast('已添加', '正在加载锁 #' + v, 'ok');
+  loadMyLocks(true);
+}
+async function loadMyLocks(refresh){
+  if (!account || !chainOk) return;
+  const area = $('locks-area');
+  area.innerHTML = '<div class="loading-row"><span class="spinner"></span>正在读取你的锁…</div>';
+  $('locks-cnt').textContent = '';
+  $('scan-note').textContent = '';
+  if (refresh || !window._logIds){ try{ window._logIds = await scanLocksByLogs(); }catch(e){ window._logIds = []; } }
+  const ids = [...new Set([...localLockIds(), ...(window._logIds || [])])];
+  const mine = [];
+  for (const id of ids.slice(0, 120)){
+    try{
+      const r = await call(LOCKER, txData(SEL.locks, [encU(id)]));
+      const info = { lockId: id, owner: parseAddr(word(r, 0)), manager: parseAddr(word(r, 1)),
+        tokenId: hexBI(word(r, 2)).toString(), feeRecipient: parseAddr(word(r, 3)),
+        weth: parseAddr(word(r, 4)), burnToken: parseAddr(word(r, 5)) };
+      const pending = parseAddr(word(await call(LOCKER, txData(SEL.pendingLockOwners, [encU(id)])), 0));
+      if (info.owner === account.toLowerCase()){
+        info.pos = await readPosition(info.tokenId);
+        info.pending = pending;
+        mine.push(info);
+      } else if (pending === account.toLowerCase()){
+        info.incoming = true; info.pos = await readPosition(info.tokenId); info.pending = pending;
+        mine.push(info);
+      }
+    }catch(e){}
+  }
+  renderLocks(mine);
+  lockCache = {}; mine.forEach(m => lockCache[m.lockId] = m);
+}
+async function renderLocks(list){
+  const area = $('locks-area');
+  $('locks-cnt').textContent = list.length ? `共 ${list.length} 个` : '';
+  if (!list.length){
+    area.innerHTML = '<div class="empty-note">你名下还没有锁<br>切到「锁仓」页把第一个 V3 仓位永久锁入，或等待别人把锁转让给你</div>';
+    return;
+  }
+  area.innerHTML = list.map(renderLockCard).join('');
+  list.forEach(async m => { await fillLockBalances(m.lockId); });
+}
+function renderLockCard(m){
+  const pair = m.pos ? `${esc(m.pos.s0)} / ${esc(m.pos.s1)}` : '—';
+  const burnChip = m.burnToken === '0x0000000000000000000000000000000000000000'
+    ? '<span style="color:var(--muted)">无（不烧币）</span>'
+    : `<span class="gold">${shortAddr(m.burnToken)}</span>`;
+  const feeTier = m.pos ? `${(m.pos.fee/10000)}%` : '—';
+  const incoming = m.incoming ? `
+    <div class="pending-box">📬 锁 <b>#${m.lockId}</b> 的现任锁主正在把它转让给你
+      <button class="btn btn-sm btn-primary" onclick="act('accept', ${m.lockId})">接受转让</button>
+    </div>` : '';
+  const pendingBox = (!m.incoming && m.pending !== '0x0000000000000000000000000000000000000000') ? `
+    <div class="pending-box">⏳ 已发起转让给 <b>${shortAddr(m.pending)}</b>，等待对方接受
+      <button class="btn btn-sm btn-danger" onclick="act('cancelTransfer', ${m.lockId})">取消转让</button>
+    </div>` : '';
+  const wethFixed = m.weth === WETH.toLowerCase();
+  return `
+  <div class="lock-card" id="lc-${m.lockId}">
+    <div class="lc-head">
+      <div class="seal-mini">永</div>
+      <div><div class="lc-title"><span class="lockid">锁 #${m.lockId}</span> · ${pair}</div>
+        <div class="lc-sub">NFT #${m.tokenId} · ${m.pos ? esc(m.pos.s0) + '/' + esc(m.pos.s1) + ' 仓位' : '仓位'}</div></div>
+      <div class="lc-status">
+        <span class="status-chip ok">NFT 永锁中</span>
+        <span class="status-chip wait">管理权：${m.incoming ? '转让待你接受' : '你'}</span>
+      </div>
+    </div>
+    <div class="lc-body">
+      ${incoming}${pendingBox}
+      <div class="kv-grid">
+        <div class="kv"><div class="k">仓位 NFT</div><div class="v">#${m.tokenId}</div></div>
+        <div class="kv"><div class="k">手续费率</div><div class="v">${feeTier}</div></div>
+        <div class="kv"><div class="k">ETH 收款人</div><div class="v mono-sm">${shortAddr(m.feeRecipient)}</div></div>
+        <div class="kv"><div class="k">烧币代币</div><div class="v mono-sm">${burnChip}</div></div>
+        <div class="kv"><div class="k">WETH</div><div class="v mono-sm">${wethFixed ? '主网 WETH ✓' : shortAddr(m.weth) + '（自定义）'}</div></div>
+        <div class="kv"><div class="k">待领取手续费（估）</div><div class="v" id="owed-${m.lockId}">…</div></div>
+      </div>
+
+      <div class="act${m.incoming ? ' hide' : ''}"><div class="act-head"><h4>收集手续费</h4><span class="who">任何人可触发 · 收益按锁的配置分发</span></div>
+        <button class="btn btn-primary" onclick="act('collect', ${m.lockId})">立即收集</button>
+        <div class="result" id="res-collect-${m.lockId}"></div>
+        <div class="hint">WETH 部分 → 解包成 ETH 立即发给收款人；烧币代币 → 直接送死地址销毁；其余代币 → 记入本锁余额（在下方提取）。</div>
+      </div>
+
+      <div class="act${m.incoming ? ' hide' : ''}"><div class="act-head"><h4>提取锁内代币</h4><span class="who">仅锁仓人</span></div>
+        <div class="act-inline">
+          <div class="in slm"><select id="wt-token-${m.lockId}">
+            ${(m.pos ? [[m.pos.token0, m.pos.s0], [m.pos.token1, m.pos.s1]] : []).map(t =>
+              `<option value="${t[0]}">${esc(t[1])}</option>`).join('')}
+          </select></div>
+          <div class="in"><input id="wt-amt-${m.lockId}" placeholder="数量" inputmode="decimal">
+            <button class="mini" onclick="fillFullBal(${m.lockId})">全部</button>
+            <span class="suffix" id="wt-bal-${m.lockId}">—</span></div>
+          <div class="in"><input id="wt-to-${m.lockId}" value="${account}" spellcheck="false"></div>
+          <button class="btn btn-ghost" onclick="act('withdraw', ${m.lockId})">提取</button>
+        </div>
+        <div class="hint">可提取的是记名在锁下的代币（手续费中既非 WETH 也非烧币的部分）。收款地址默认是你自己。余额：</div>
+      </div>
+
+      <div class="act${m.incoming ? ' hide' : ''}"><div class="act-head"><h4>烧掉无主烧币</h4><span class="who">任何人可触发</span></div>
+        <div class="act-inline"><button class="btn btn-ghost btn-sm" onclick="act('burnHeld', ${m.lockId})">烧无主 ${shortAddr(m.burnToken)}</button>
+        <span class="hint" style="margin:0">把社区误打进合约的烧币代币送入死地址（不影响任何锁的记名余额）</span></div>
+      </div>
+
+      <div class="act${m.incoming ? ' hide' : ''}"><div class="act-head"><h4>收款人设置</h4><span class="who">仅锁仓人</span></div>
+        <div class="act-inline">
+          <div class="in"><input id="fr-new-${m.lockId}" placeholder="新收款人地址 0x…" spellcheck="false"></div>
+          <button class="btn btn-ghost btn-sm" onclick="act('setWhitelist', ${m.lockId}, true)">加白名单</button>
+          <button class="btn btn-danger btn-sm" onclick="act('setWhitelist', ${m.lockId}, false)">移出白名单</button>
+          <button class="btn btn-primary btn-sm" onclick="act('setFR', ${m.lockId})">设为收款人</button>
+        </div>
+        <div class="hint">新收款人必须先加入白名单才能生效；生效中的收款人无法被移出白名单。</div>
+      </div>
+
+      <div class="act${m.incoming ? ' hide' : ''}"><div class="act-head"><h4>烧币代币设置</h4><span class="who">仅锁仓人</span></div>
+        <div class="act-inline">
+          <div class="in"><input id="bt-new-${m.lockId}" placeholder="新烧币代币 0x…（留空 = 停止烧币）" spellcheck="false"></div>
+          <button class="btn btn-ghost btn-sm" onclick="act('setBurn', ${m.lockId})">设置</button>
+        </div>
+      </div>
+
+      <div class="act${m.incoming ? ' hide' : ''}"><div class="act-head"><h4>转让锁</h4><span class="who">仅锁仓人 · 两步转让防地址填错</span></div>
+        <div class="act-inline">
+          <div class="in"><input id="tr-to-${m.lockId}" placeholder="新锁主地址 0x…" spellcheck="false"></div>
+          <button class="btn btn-primary btn-sm" onclick="act('transfer', ${m.lockId})">发起转让</button>
+        </div>
+        <div class="hint">发起后由对方连接钱包、在本页「我的锁」接受。期间你可随时取消。转让的是收益权 + 管理权，NFT 本身永远留在合约里。</div>
+      </div>
+
+      <details class="more${m.incoming ? ' hide' : ''}"><summary>高级：修改 WETH 配置（填错补救用，一般不动）</summary>
+        <div class="act-inline" style="margin-top:10px">
+          <div class="in"><input id="weth-new-${m.lockId}" placeholder="新 WETH 地址 0x…" spellcheck="false"></div>
+          <button class="btn btn-ghost btn-sm" onclick="act('setWeth', ${m.lockId})">设置</button>
+        </div>
+      </details>
+    </div>
+  </div>`;
+}
+
+async function fillLockBalances(lockId){
+  const m = lockCache[lockId]; if (!m || !m.pos) return;
+  const o = $('owed-' + lockId);
+  if (o) o.textContent = `${fmtAmt(m.pos.owed0, m.pos.d0)} ${m.pos.s0} · ${fmtAmt(m.pos.owed1, m.pos.d1)} ${m.pos.s1}`;
+  const sel = $('wt-token-' + lockId);
+  if (sel) sel.onchange = () => refreshBal(lockId);
+  refreshBal(lockId);
+}
+async function refreshBal(lockId){
+  const sel = $('wt-token-' + lockId); const bal = $('wt-bal-' + lockId);
+  if (!sel || !bal) return;
+  try{
+    const r = await call(LOCKER, txData(SEL.tokenBalances, [encU(lockId), encA(sel.value)]));
+    const b = hexBI(word(r, 0));
+    const meta = await tokenMeta(sel.value);
+    bal.textContent = fmtAmt(b, meta.decimals) + ' ' + meta.symbol;
+    bal.dataset.raw = b.toString();
+  }catch(e){ bal.textContent = '—'; }
+}
+function fillFullBal(lockId){
+  const sel = $('wt-token-' + lockId), bal = $('wt-bal-' + lockId), inp = $('wt-amt-' + lockId);
+  if (!bal?.dataset.raw) return;
+  const meta = tokenMetaCache[sel.value] || {decimals: 18, symbol: ''};
+  inp.value = fmtAmt(BigInt(bal.dataset.raw), meta.decimals, 18).replace(/,/g, '');
+}
+
+/* ================= 各类操作 ================= */
+async function act(kind, lockId, extra){
+  const m = lockCache[lockId];
+  if (!m){ toast('数据未就绪', '请刷新后重试', 'warn'); return; }
+  switch (kind){
+    case 'collect':
+      await sendTx('收集手续费', LOCKER, txData(SEL.collectFees, [encU(lockId)]), rc => showCollectResult(lockId, rc));
+      break;
+    case 'withdraw': {
+      const token = $('wt-token-' + lockId).value;
+      const meta = await tokenMeta(token);
+      const amtBi = parseAmt($('wt-amt-' + lockId).value, meta.decimals);
+      const to = $('wt-to-' + lockId).value.trim();
+      if (amtBi === null || amtBi <= 0n){ toast('数量无效', '请输入大于 0 的数字', 'err'); return; }
+      if (!isAddr(to)){ toast('收款地址无效', '', 'err'); return; }
+      await sendTx('提取代币', LOCKER, txData(SEL.withdrawToken, [encU(lockId), encA(token), encU(amtBi), encA(to)]), () => refreshBal(lockId));
+      break;
+    }
+    case 'burnHeld':
+      await sendTx('烧无主代币', LOCKER, txData(SEL.burnHeldTokens, [encU(lockId)]), () => toast('已送入死地址', '', 'ok'));
+      break;
+    case 'setWhitelist': {
+      const a = $('fr-new-' + lockId).value.trim();
+      if (!isAddr(a)){ toast('地址无效', '', 'err'); return; }
+      await sendTx(extra ? '添加白名单' : '移出白名单', LOCKER,
+        txData(SEL.setRecipientWhitelist, [encU(lockId), encA(a), extra ? encU(1) : encU(0)]));
+      break;
+    }
+    case 'setFR': {
+      const a = $('fr-new-' + lockId).value.trim();
+      if (!isAddr(a)){ toast('地址无效', '', 'err'); return; }
+      await sendTx('设置收款人', LOCKER, txData(SEL.setFeeRecipient, [encU(lockId), encA(a)]));
+      break;
+    }
+    case 'setBurn': {
+      const raw = $('bt-new-' + lockId).value.trim();
+      const a = raw === '' ? '0x0000000000000000000000000000000000000000' : raw;
+      if (!isAddr(a)){ toast('地址无效', '', 'err'); return; }
+      await sendTx('设置烧币代币', LOCKER, txData(SEL.setBurnToken, [encU(lockId), encA(a)]), () => loadMyLocks(true));
+      break;
+    }
+    case 'setWeth': {
+      const a = $('weth-new-' + lockId).value.trim();
+      if (!isAddr(a)){ toast('地址无效', '', 'err'); return; }
+      await sendTx('设置 WETH', LOCKER, txData(SEL.setWeth, [encU(lockId), encA(a)]), () => loadMyLocks(true));
+      break;
+    }
+    case 'transfer': {
+      const a = $('tr-to-' + lockId).value.trim();
+      if (!isAddr(a)){ toast('地址无效', '', 'err'); return; }
+      await sendTx('发起锁转让', LOCKER, txData(SEL.transferLock, [encU(lockId), encA(a)]), () => loadMyLocks(true));
+      break;
+    }
+    case 'cancelTransfer':
+      await sendTx('取消转让', LOCKER, txData(SEL.cancelLockTransfer, [encU(lockId)]), () => loadMyLocks(true));
+      break;
+    case 'accept':
+      await sendTx('接受锁转让', LOCKER, txData(SEL.acceptLockTransfer, [encU(lockId)]), () => loadMyLocks(true));
+      break;
+  }
+}
+async function showCollectResult(lockId, rc){
+  const box = $('res-collect-' + lockId); if (!box) return;
+  for (const lg of rc.logs || []){
+    if (lg.address.toLowerCase() === LOCKER.toLowerCase() && lg.topics[0] === TOPIC_FEES){
+      const w = hexBI(word(lg.data, 0)), t = hexBI(word(lg.data, 1)), b = hexBI(word(lg.data, 2));
+      const m = lockCache[lockId];
+      const lines = [];
+      if (w > 0n) lines.push(`ETH ${fmtAmt(w, 18)} 已发给收款人 ${shortAddr(m.feeRecipient)}`);
+      if (t > 0n) lines.push(`代币 ${t.toString()}（最小单位）已记入锁余额，可提取`);
+      if (b > 0n) lines.push(`烧币 ${b.toString()}（最小单位）已送死地址销毁`);
+      box.textContent = lines.length ? lines.join('；') : '本次没有可收取的手续费';
+      box.classList.add('on');
+      return;
+    }
+  }
+  box.textContent = '收集完成'; box.classList.add('on');
+}
+</script>
+</body>
+</html>
